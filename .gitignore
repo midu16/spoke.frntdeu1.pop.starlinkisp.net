@@ -1,0 +1,7 @@
+# Local secrets — NEVER commit.
+.secrets
+.secrets.example
+# Local artifacts
+*.log
+auth/
+workdir/

@@ -1,0 +1,31 @@
+---
+apiVersion: extensions.hive.openshift.io/v1beta1
+kind: AgentClusterInstall
+metadata:
+  annotations:
+    agent-install.openshift.io/install-config-overrides: '{"networking":{"networkType":"OVNKubernetes"},"capabilities":{"baselineCapabilitySet": "None", "additionalEnabledCapabilities": [ "OperatorLifecycleManager", "NodeTuning", "Ingress" ] }}'
+    argocd.argoproj.io/sync-wave: "2"
+  name: sno-seed
+  namespace: sno-seed
+spec:
+  manifestsConfigMapRef:
+    name: extra-manifests
+  clusterDeploymentRef:
+    name: sno-seed
+  imageSetRef:
+    name: openshift-v4.21.8-disconnected
+    # Uncomment for IBU seed image
+    # name: openshift-v4.21.10-disconnected
+  networking:
+    networkType: "OVNKubernetes"
+    clusterNetwork:
+      - cidr: "10.128.0.0/14"
+        hostPrefix: 23
+    serviceNetwork:
+      - "172.30.0.0/16"
+    machineNetwork:
+      - cidr: "192.168.125.0/24"
+  provisionRequirements:
+    controlPlaneAgents: 1
+#    workerAgents: 0
+  sshPublicKey: 'ssh-rsa '

@@ -1,0 +1,39 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+  name: sno-seed
+  namespace: sno-seed
+data:
+  username: ""
+  password: ""
+type: Opaque
+---
+apiVersion: metal3.io/v1alpha1
+kind: BareMetalHost
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+    # Enable inspection if this node is being provisioned cold. Set to "enabled"
+    # if the baremetalhost never becomes "managed" (provisioning state stuck).
+    inspect.metal3.io: disabled
+    bmac.agent-install.openshift.io/hostname: "openshift-master-0"
+    bmac.agent-install.openshift.io/role: "master"
+  name: sno-seed
+  namespace: sno-seed
+  labels:
+    infraenvs.agent-install.openshift.io: "sno-seed"
+spec:
+  online: true
+  # Boot/provisioning MAC collected live from the BMC via Redfish.
+  # iDRAC.Embedded.1/EthernetInterfaces/1 -> 7C:D3:AA:48:C6:4E (Dell PowerEdge R630)
+  bootMACAddress: "7c:d3:aa:48:c6:4e"
+  automatedCleaningMode: disabled
+  rootDeviceHints:
+    deviceName: /dev/vda
+  bmc:
+    address: redfish-virtualmedia://192.168.1.229/redfish/v1/Systems/System.Embedded.1
+    credentialsName: sno-seed
+    disableCertificateVerification: true

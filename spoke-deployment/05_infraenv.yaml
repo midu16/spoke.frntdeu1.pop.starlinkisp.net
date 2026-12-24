@@ -1,0 +1,66 @@
+---
+apiVersion: agent-install.openshift.io/v1beta1
+kind: InfraEnv
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+  name: spoke
+  namespace: spoke
+spec:
+  additionalNTPSources:
+    - 192.168.1.21
+  clusterRef:
+    name: spoke
+    namespace: spoke
+  # Static IP pinning for the host (192.168.1.134).
+  nmStateConfigLabelSelector:
+    matchLabels:
+      cluster-name: spoke
+  # Self-contained ISO: iDRAC8 virtual media does not need to fetch the
+  # rootfs over the network at boot time.
+  imageType: full-iso
+  sshAuthorizedKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7hv8nUN8pg6XufnzXfNRk01pkpnGlPCnqgLFsjxlWk rock@rock5b.offline.oxtechnix.lan'
+  agentLabels:
+      cluster-name: "spoke"
+  pullSecretRef:
+    name: pullsecret
+  # Trust bundle for the disconnected registry 192.168.1.21:5000
+  # ("Registry CA", self-signed, served by the rootless podman
+  # ocpdiscon-registry on the jump host). Public CA material — not a secret.
+  additionalTrustBundle: |
+    -----BEGIN CERTIFICATE-----
+    MIIFpzCCA4+gAwIBAgIUDAGwbllsXyggRuPIw+RKbGiaky0wDQYJKoZIhvcNAQEL
+    BQAwYzELMAkGA1UEBhMCQVQxDTALBgNVBAgMBFdpZW4xDTALBgNVBAcMBFdpZW4x
+    EzARBgNVBAoMCk9wZXJhdGlvbnMxCzAJBgNVBAsMAlJIMRQwEgYDVQQDDAtSZWdp
+    c3RyeSBDQTAeFw0yNjAzMTIwOTA1NTlaFw0zNjAzMDkwOTA1NTlaMGMxCzAJBgNV
+    BAYTAkFUMQ0wCwYDVQQIDARXaWVuMQ0wCwYDVQQHDARXaWVuMRMwEQYDVQQKDApP
+    cGVyYXRpb25zMQswCQYDVQQLDAJSSDEUMBIGA1UEAwwLUmVnaXN0cnkgQ0EwggIi
+    MA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQC00EBuwdAuPjZyTiojtd6qAZDJ
+    iFoJ1yxoNTcpzU/bDy6QrrktJKuaCVbUh3Z5u1KJQq6ENAdbJ29pey8m4XeZpHys
+    Xsgtk0p5YrF0KOU72cM78pAX+5mtHb243yGqfVCEqMNffsoEXIO2zFrIASUtrbpR
+    DXnv2LEPtNQQ1ACCQD7CQtlfOzWLPlFvpAdSh5Mmh9RmBmd3isnyXsnS9enpfiDa
+    aYFYNy6u587Qxn6LHvbV1OLI6AiIZneFiUULfDkk31MqGrM9j5W4bOqyjn6VfdKP
+    amSAlbYI7oN5PGn/rzAtFqwlzPPzOfHsQVY2sxpiGbaXKegL4EaXdKaaGhpKUwWT
+    4thK14Vm5qmZ7OnErlMe7K7qgw5EUsQGx4nxl8tPOPmgQCQCDHQNjuoKesVmPayH
+    vlklv62pUP+yJpjkA8qCjPmxVg2LxRhwbU+IL4GvM4ichvN5hKkN+HPY6LIniZlR
+    zjA0GTo77MY8S/vi5gvIY2OwgMo0dm4h8NukjOk0fft1vDIkcFlWr0kiSvtF5XO2
+    2oVTpDsq/qq4aZpaLtxRSvRuNEQvJ7ZEB2SOOOQT9/LvqcsOZjX3lLVkPnqob4Xu
+    Lbtr+8JQsBUqFlIzwSsgZBI/3+wArDAoU/saDD7P3ldUEMly+orZyVwiL6A1SMPW
+    Oq3kGHFYC2bbF0VtxQIDAQABo1MwUTAdBgNVHQ4EFgQUhSZq9DCGLLhXg7fZkW/F
+    zhER4IQwHwYDVR0jBBgwFoAUhSZq9DCGLLhXg7fZkW/FzhER4IQwDwYDVR0TAQH/
+    BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAgEAmyBaiNv9X/jmWzMaedr3u7Sdkp52
+    7pw/M8eyhnaiVuEhyj0UrwElZqJicIsu23W4alvP5TYU22ALq2QDV1fqYHUwsKD0
+    gH3r4wotGMG5kLdLILY46I3DSmnNgUDUqlH279TypwWGzRomAb0wvTMH+rq0HChZ
+    0Xi4EcLtEusg0XsvUboj5O9RNqbA0fXEsUUdf+Ra2t2yHQBzJXfrWbueP13r5NW6
+    ksb70HMF9cMaQLq6W1gQ21gJoG8eyFFRvE6q3cY/FB53uHuKb07kIcp29c5XdZVf
+    WGP8+MUbAUaioNlqYnIehCMEUDhaMWP1za0bCX43eKDsMfKYTM568v637b+h8rYc
+    VcgHeiLOLIsv7iihUJj9KPcGQNb28irsaQnQzAhtZ+67uhBSo466Dlb5LjrQ8sfg
+    ZwhrAFYM1g6zBA4jbG5mkSnCTjpQgt4XsWB3euxGsAQrn2FuCG3GgvLD/9FM2iNe
+    jcvaflsAY3L9cgDQq22gMmWXiHS3EI+MaTVxvLCiP2XpIxYJ2ZUenjqaPMyDMbbT
+    /rYefDpaUu8A2Jy2EpfOHtwuHfx2QJ6KCP7wzl7t0uLIAc/p3qF982UEyfjiRAYn
+    uTlw4m4fHnPwUCnpXKQPdLqO2F05GsYLIPBNPTJ/yT859479lbkBqPSzeIN/iMbp
+    lki4Ws+8LTWFaas=
+    -----END CERTIFICATE-----
+  # Permissive containers policy: allows pulling the release payload and
+  # disconnected-registry images without signature verification.
+  ignitionConfigOverride: '{"ignition":{"version":"3.2.0"},"storage":{"files":[{"path":"/etc/containers/policy.json","mode":420,"overwrite":true,"contents":{"source":"data:text/plain;charset=utf-8;base64,ewogICAgImRlZmF1bHQiOiBbCiAgICAgICAgewogICAgICAgICAgICAidHlwZSI6ICJpbnNlY3VyZWFjY2VwdEFueXRoaW5nIgogICAgICAgIH0sCiAgICBdLAogICAgInRyYW5zcG9ydHMiOgogICAgICAgIHsKICAgICAgICAgICAgImRvY2tlci1kYWVtb24iOgogICAgICAgICAgICAgICAgICB7CiAgICAgICAgICAgICAgICAgICAgIiI6IFt7InR5cGUiOiJpbnNlY3VyZWFjY2VwdEFueXRoaW5nIn1dCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgIH0KICAgICAgICB9Cn0"}}]}}'

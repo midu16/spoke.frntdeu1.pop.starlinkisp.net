@@ -1,0 +1,42 @@
+---
+# BareMetalHost for the spoke node — Dell PowerEdge R630, serial
+# CN747517460249, BMC (iDRAC8, fw 2.83.83.83) at 192.168.1.229.
+#
+# Facts collected live from the BMC via Redfish (Basic auth root):
+#   * System:        /redfish/v1/Systems/System.Embedded.1
+#   * Boot NIC:      NIC.Integrated.1-1-1  MAC 14:23:F2:02:6D:1C
+#   * OS disk:       PERC H330 Mini (HBA passthrough), Disk.Bay.0 =
+#                    WDC WDS240G2G0A 240GB SSD -> /dev/sda
+#   * BIOS BootMode: switched to Uefi via Bios/Settings + config job
+#                    JID_981333252987 (applied and verified).
+#
+# BMC credentials are NOT in this file: the BMH references the Secret
+# "spoke-bmc-credentials", created out-of-band by scripts/secrets.sh from
+# the gitignored .secrets file (never committed).
+apiVersion: metal3.io/v1alpha1
+kind: BareMetalHost
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+    # Cold provisioning: let metal3 inspect the host (boots the discovery ISO
+    # and registers the agent). Remove/flip if inspection is not wanted.
+    inspect.metal3.io: enabled
+    bmac.agent-install.openshift.io/hostname: "spoke-master-0"
+    bmac.agent-install.openshift.io/role: "master"
+  name: spoke
+  namespace: spoke
+  labels:
+    infraenvs.agent-install.openshift.io: "spoke"
+spec:
+  online: true
+  bootMode: UEFI
+  # Boot/provisioning NIC MAC collected from the iDRAC (NIC.Integrated.1-1-1).
+  bootMACAddress: "14:23:f2:02:6d:1c"
+  automatedCleaningMode: disabled
+  rootDeviceHints:
+    # PERC H330 HBA passthrough, Disk.Bay.0 (240GB SSD)
+    deviceName: /dev/sda
+  bmc:
+    address: redfish-virtualmedia://192.168.1.229/redfish/v1/Systems/System.Embedded.1
+    credentialsName: spoke-bmc-credentials
+    disableCertificateVerification: true

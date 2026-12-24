@@ -1,93 +1,129 @@
-# Spoke Deployment — SNO Spoke (Agent-based, "sno-seed")
+# Spoke Deployment — `spoke` (Agent-based, ArgoCD-managed)
 
-Agent-based (baremetal-as-a-service) single-node spoke deployment. The
-kustomization in `sno-spoke-deployment/` applies the full lifecycle:
+Agent-based (baremetal-as-a-service) single-node spoke deployment for the
+`sno` hub cluster (`sno.frntdeu1.pop.starlinkisp.net`, 192.168.1.133).
+
+The ArgoCD application `spoke` (see `argocd/application.yaml`) lives on the
+hub in namespace `openshift-gitops` and continuously syncs
+`spoke-deployment/` from this repository (automated, self-heal, no prune).
 
 | file | purpose | sync-wave |
 |------|---------|-----------|
-| `00_namespace.yaml` | namespace `sno-seed` | 0 |
-| `01_pullsecret.yaml` | pull secret (see **Secrets** below) | 1 |
-| `02_extra_manifests.yaml` | `extra-manifests` ConfigMap (node tuning, disconnected catalog, etc.) | 1 |
-| `03_agentclusterinstall.yaml` | `AgentClusterInstall` (cluster networking) | 2 |
+| `00_namespace.yaml` | namespace `spoke` | 0 |
+| `01_nmstateconfig.yaml` | `NmStateConfig` — static node IP **192.168.1.134** | 1 |
+| `02_extra_manifests.yaml` | `extra-manifests` ConfigMap (day-2 manifests) | 1 |
+| `03_agentclusterinstall.yaml` | `AgentClusterInstall` (networking, image set) | 2 |
 | `04_clusterdeployment.yaml` | `ClusterDeployment` | 4 |
-| `05_infraenv.yaml` | `InfraEnv` (image + SSH key) | 4 |
-| `06_bmh.yaml` | BMC Secret + `BareMetalHost` | 5/6 |
+| `05_infraenv.yaml` | `InfraEnv` (ISO build, SSH key, registry CA) | 4 |
+| `06_bmh.yaml` | `BareMetalHost` (BMC + boot config) | 6 |
 
-All `oc` calls use `--kubeconfig`.
-
-## Target node (this environment)
+## Target node (real environment — collected via iDRAC Redfish)
 
 | property | value |
 |----------|-------|
-| provisioned IP | `192.168.1.134` (network `192.168.1.0/24`) |
-| BMC (iDRAC) host | `192.168.1.229` (same `/24`, reachable) |
-| BMC URL | `redfish-virtualmedia://192.168.1.229:9000/redfish/v1/Systems/System.Embedded.1` |
-| BMC user / pass |  |
-| Hardware | Dell PowerEdge R630, serial `CN747517460249` |
-| Boot (provisioning) MAC | `7c:d3:aa:48:c6:4e` — from Redfish `Managers/iDRAC.Embedded.1/EthernetInterfaces/1` |
+| hardware | Dell PowerEdge R630, serial `CN747517460249` |
+| CPU / RAM | 2× Intel Xeon E5-2680 v3 / 32 GiB |
+| BMC (iDRAC8 fw 2.83.83.83) | `https://192.168.1.229` (Redfish on **443**) |
+| BMC URL | `redfish-virtualmedia://192.168.1.229/redfish/v1/Systems/System.Embedded.1` |
+| BMC user / pass | out-of-band secret `spoke/spoke-bmc-credentials` (see **Secrets**) |
+| boot (provisioning) NIC | `NIC.Integrated.1-1-1`, MAC `14:23:F2:02:6D:1C` |
+| node IP (static) | `192.168.1.134/24`, gw `192.168.1.1`, dns `192.168.1.1` |
+| OS disk | PERC H330 Mini (HBA passthrough), `Disk.Bay.0` = 240GB WDC SSD → `/dev/sda` |
+| BIOS boot mode | `Uefi` (switched from `Bios` via Redfish BIOS config job `JID_981333252987`, verified) |
+| OpenShift version | **5.0.3** via hub `ClusterImageSet` `openshift-v5.0.3` |
+| NTP | `192.168.1.21` |
+| disconnected registry | `192.168.1.21:5000` (self-signed `Registry CA`, trusted via `InfraEnv.spec.additionalTrustBundle`; OLM catalog `prega/prega-operator-index:v5.0-20260928T100604`) |
+| cluster FQDN | `spoke.frntdeu1.pop.starlinkisp.net` (`api.spoke…` → `192.168.1.134` via /etc/hosts; the hub node ships the `99-ztp-etc-hosts-spoke` MachineConfig from the hub repo) |
 
-The boot MAC was collected live from the BMC via Redfish (`curl` with Basic
-auth); the BMC works even while the host is powered off.
+MACs of all four onboard NICs (from
+`/redfish/v1/Systems/System.Embedded.1/EthernetInterfaces`):
 
-## Prerequisites (on the seed/hub cluster)
+| NIC | MAC |
+|-----|-----|
+| `NIC.Integrated.1-1-1` (boot/provisioning) | `14:23:F2:02:6D:1C` |
+| `NIC.Integrated.1-2-1` | `14:23:F2:02:6D:1D` |
+| `NIC.Integrated.1-3-1` | `14:23:F2:02:6D:1A` |
+| `NIC.Integrated.1-4-1` | `14:23:F2:02:6D:1B` |
 
-The kustomization applies bare manifests — it assumes these already exist:
+## Deploy (bootstrap order)
 
-* `hive.openshift.io` + `agent-install.openshift.io` CRDs installed (Hive/ARO
-  Operator + agent-install-operator).
-* An imageSetRef `openshift-v4.21.8-disconnected` exists (referenced by
-  `03_agentclusterinstall.yaml`).
-* A `ConfigMap` named **`extra-manifests`** in namespace `sno-seed` — this is
-  the `manifestsConfigMapRef` of the `AgentClusterInstall` and is **not** part
-  of the kustomization (it is applied separately).
+1. **Secrets** (one-time, out-of-band):
+
+   ```bash
+   cp .secrets.example .secrets   # defaults: root/redhat; pull secret from ~/.docker/config.json
+   chmod 600 .secrets
+   export KUBECONFIG=/path/to/hub-kubeconfig
+   ./scripts/secrets.sh
+   ```
+
+2. **ArgoCD application** (one-time):
+
+   ```bash
+   kubectl apply -f argocd/application.yaml
+   ```
+
+   ArgoCD syncs `spoke-deployment/` automatically from then on
+   (`automated: {selfHeal: true, prune: false}`).
+
+3. **Watch**:
+
+   ```bash
+   ./scripts/status.sh
+   ```
+
+   Flow: InfraEnv builds the full ISO → BMH registers + inspects (boots the
+   discovery ISO via iDRAC virtual media) → agent binds to the cluster →
+   install of OpenShift 5.0.3 runs → `ClusterDeployment` becomes
+   `Installed=true` → spoke kubeconfig secret appears in namespace `spoke`.
+
+   Approve the agent if it stays pending:
+   `kubectl -n spoke patch agent <name> -p '{"spec":{"approved":true}}' --type=merge`
 
 ## Secrets handling (never commit secrets)
 
-Two secrets are required by this deployment and must **not** be committed:
+Two secrets are required and must **not** be committed:
 
-1. **Pull secret** — disconnected-registry `.dockerconfigjson` used by
-   `InfraEnv`/`ClusterDeployment` to pull images.
-2. **BMC credentials** — `root`/`redhat` used by the `BareMetalHost` to talk to
-   the iDRAC (base64-encoded in a Secret).
+1. **Pull secret** — `spoke/pullsecret` (`kubernetes.io/dockerconfigjson`),
+   used by `InfraEnv`/`ClusterDeployment`. Needs auths for `quay.io`,
+   `registry.redhat.io` and `192.168.1.21:5000`.
+2. **BMC credentials** — `spoke/spoke-bmc-credentials` (Opaque
+   `username`/`password`) for the iDRAC at 192.168.1.229.
 
-The manifests shipped in the repo contain **placeholder / empty values only**:
+Both are created out-of-band by `scripts/secrets.sh` from the **gitignored**
+`.secrets` file. The manifests in git only *reference* the secrets by name —
+there are no placeholder Secret manifests in the kustomization (a placeholder
+would be continuously self-healed over the real values by ArgoCD).
 
-* `01_pullsecret.yaml` ships `{"auths":{}}` (will fail image pull until
-  replaced).
-* `06_bmh.yaml` ships an empty BMC Secret (`username: ""`, `password: ""`).
-
-### Runtime injection (recommended)
-
-`scripts/deploy.sh` reads the **gitignored** `.secrets` file, base64-encodes the
-values, and injects them at apply time. Nothing secret is ever written to git.
-
-```bash
-cp .secrets.example .secrets          # then edit .secrets
-chmod 600 .secrets                    # keep it local
-
-export KUBECONFIG=/path/to/kubeconfig
-./scripts/deploy.sh                   # apply + inject + verify
-./scripts/deploy.sh --dry-run         # preview the injected values, no apply
-./scripts/deploy.sh --prune           # delete all spoke resources
-```
+Git credentials: this repository is public and the ArgoCD application uses
+plain HTTPS, so no ArgoCD repository secret is needed. If the repo becomes
+private, register an SSH **deploy key** in ArgoCD as a repository secret
+(`argocd.argoproj.io/secret-type: repository`, `url:
+git@github.com:midu16/spoke.frntdeu1.pop.starlinkisp.net.git`) — the private
+key lives only in the ArgoCD secret store / GitHub, never in git.
 
 `.secrets` is listed in `.gitignore`; `.secrets.example` is the committed
-template.
+template (non-secret defaults only).
 
-### Why not just commit the secret?
+## Prerequisites (on the hub)
 
-* If the repo is (or becomes) public, credentials are irrecoverably leaked.
-* Base64 is **encoding**, not encryption — trivially reversible.
-
-Prefer a real secret manager for production (Kubernetes External Secrets Operator,
-HashiCorp Vault, SOPS+age, ArgoCD Sealed Secrets, or cluster-side secrets synced
-from the hub via `cluster-secrets`).
+* `hive.openshift.io`, `agent-install.openshift.io` and `metal3.io` CRDs —
+  present (MCE + Hive + baremetal operators on the sno hub).
+* `ClusterImageSet` `openshift-v5.0.3` — present.
+* metal3 provisioning: the hub Provisioning CR uses
+  `provisioningNetwork: Unmanaged` (single-NIC SNO hub; see hub repo
+  `sno-hub-config/02_patch_provisioning.yaml`).
+* Node is powered off and set to UEFI before provisioning; metal3 powers it
+  on and drives inspection + install via the iDRAC.
 
 ## Notes / caveats
 
+* `bootMACAddress` must match the NIC that does the provisioning boot —
+  verified against the BMC (`NIC.Integrated.1-1-1`).
 * `02_extra_manifests.yaml` is a single `ConfigMap` whose `data:` keys are
-  filenames of embedded manifests (MachineConfigs, ConfigMaps, etc.).
-* `bootMACAddress` must match the NIC that does the provisioning boot; verify
-  against your BMC if provisioning fails.
-* To enable cold inspection, set the BMH annotation
-  `inspect.metal3.io: enabled`.
+  filenames of embedded manifests (MachineConfigs, CatalogSource, etc.).
+* The `98-var-lib-containers-partitioned` MachineConfig targets `/dev/sda`
+  (PERC H330 HBA passthrough). If the storage layout changes, verify via
+  Redfish `/Systems/.../Storage` first.
+* Lab DNS is /etc/hosts-based. For human access to the spoke add to your
+  workstation's hosts file:
+  `192.168.1.134 api.spoke.frntdeu1.pop.starlinkisp.net api-int.spoke.frntdeu1.pop.starlinkisp.net`

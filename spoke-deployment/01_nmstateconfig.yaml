@@ -1,0 +1,45 @@
+---
+# Static host network configuration for the spoke node (192.168.1.134).
+#
+# The agent matching works via MAC address: the provisioning boot NIC of the
+# Dell PowerEdge R630 (serial CN747517460249) is NIC.Integrated.1-1-1 with
+# MAC 14:23:F2:02:6D:1C (collected live from the iDRAC Redfish
+# /Systems/System.Embedded.1/EthernetInterfaces). The logical name "eno1" is
+# rewritten at apply time to whatever RHCOS names the device.
+#
+# Bound to the InfraEnv via spec.nmStateConfigLabelSelector (cluster-name: spoke).
+apiVersion: agent-install.openshift.io/v1beta1
+kind: NmStateConfig
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    cluster-name: spoke
+  name: spoke
+  namespace: spoke
+spec:
+  # MAC + logical name pairs used to identify the host and rename interfaces.
+  interfaces:
+    - name: eno1
+      macAddress: 14:23:F2:02:6D:1C
+  # Raw nmstate config applied by the agent on first boot.
+  config:
+    interfaces:
+      - name: eno1
+        type: ethernet
+        state: up
+        ipv4:
+          enabled: true
+          dhcp: false
+          address:
+            - ip: 192.168.1.134
+              prefix-length: 24
+    routes:
+      config:
+        - destination: 0.0.0.0/0
+          next-hop-address: 192.168.1.1
+          next-hop-interface: eno1
+    dns-resolver:
+      config:
+        server:
+          - 192.168.1.1

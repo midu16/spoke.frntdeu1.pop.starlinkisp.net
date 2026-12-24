@@ -1,0 +1,31 @@
+---
+apiVersion: hive.openshift.io/v1
+kind: ClusterDeployment
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+  name: spoke
+  namespace: spoke
+spec:
+  # Cluster FQDN: spoke.frntdeu1.pop.starlinkisp.net
+  # (api.spoke / api-int.spoke / *.apps.spoke resolve via /etc/hosts entries —
+  # the hub node ships a 99-ztp-etc-hosts-spoke MachineConfig for them.)
+  baseDomain: frntdeu1.pop.starlinkisp.net
+  clusterName: spoke
+  controlPlaneConfig:
+    servingCertificates: {}
+  clusterInstallRef:
+    group: extensions.hive.openshift.io
+    kind: AgentClusterInstall
+    name: spoke
+    version: v1beta1
+  platform:
+    agentBareMetal:
+      agentSelector:
+        matchLabels:
+          cluster-name: "spoke"
+  # Secret created out-of-band by scripts/secrets.sh (never committed):
+  # kubernetes.io/dockerconfigjson with auths for quay.io, registry.redhat.io
+  # and the disconnected registry 192.168.1.21:5000.
+  pullSecretRef:
+    name: pullsecret

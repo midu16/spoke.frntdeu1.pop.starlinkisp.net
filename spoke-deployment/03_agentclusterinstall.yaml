@@ -5,17 +5,16 @@ metadata:
   annotations:
     agent-install.openshift.io/install-config-overrides: '{"networking":{"networkType":"OVNKubernetes"},"capabilities":{"baselineCapabilitySet": "None", "additionalEnabledCapabilities": [ "OperatorLifecycleManager", "NodeTuning", "Ingress" ] }}'
     argocd.argoproj.io/sync-wave: "2"
-  name: sno-seed
-  namespace: sno-seed
+  name: spoke
+  namespace: spoke
 spec:
   manifestsConfigMapRef:
     name: extra-manifests
   clusterDeploymentRef:
-    name: sno-seed
+    name: spoke
+  # ClusterImageSet on the hub ( quay.io/openshift-release-dev/ocp-release:5.0.3-x86_64 )
   imageSetRef:
-    name: openshift-v4.21.8-disconnected
-    # Uncomment for IBU seed image
-    # name: openshift-v4.21.10-disconnected
+    name: openshift-v5.0.3
   networking:
     networkType: "OVNKubernetes"
     clusterNetwork:
@@ -23,9 +22,10 @@ spec:
         hostPrefix: 23
     serviceNetwork:
       - "172.30.0.0/16"
+    # Real node network (the node is provisioned with a static
+    # 192.168.1.134/24 via the NmStateConfig in 01_nmstateconfig.yaml).
     machineNetwork:
-      - cidr: "192.168.125.0/24"
+      - cidr: "192.168.1.0/24"
   provisionRequirements:
     controlPlaneAgents: 1
-#    workerAgents: 0
-  sshPublicKey: 'ssh-rsa '
+  sshPublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7hv8nUN8pg6XufnzXfNRk01pkpnGlPCnqgLFsjxlWk rock@rock5b.offline.oxtechnix.lan'

@@ -1,0 +1,31 @@
+---
+# ArgoCD Application for the spoke cluster deployment.
+#
+# Bootstrap (one-time): kubectl apply -f argocd/application.yaml
+# Afterwards ArgoCD syncs spoke-deployment/ continuously (selfHeal).
+#
+# The GitHub repo is public, so the plain HTTPS URL needs no ArgoCD repo
+# credentials. If the repo is ever made private, add an ArgoCD repository
+# secret (argocd.argoproj.io/secret-type: repository) with an SSH deploy key
+# — never commit the private key to this repository.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: spoke
+  namespace: openshift-gitops
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/midu16/spoke.frntdeu1.pop.starlinkisp.net.git
+    targetRevision: main
+    path: spoke-deployment
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: spoke
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true

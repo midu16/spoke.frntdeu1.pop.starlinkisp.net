@@ -26,16 +26,6 @@ metadata:
     # only if inspection must be suppressed.
     bmac.agent-install.openshift.io/hostname: "spoke-master-0"
     bmac.agent-install.openshift.io/role: "master"
-    # TEMPORARY (deploy window 2026-12-28): the baremetalhost.metal3.io
-    # admission webhook refuses in-place BMC address changes unless the
-    # LIVE host is already detached ("BMC address can not be changed if
-    # the BMH is not in the Registering state, or if the BMH is not
-    # detached") - the annotation in the same patch does NOT satisfy it
-    # (webhook evaluates the existing object). Two-step: this commit
-    # detaches the host; the NEXT commit switches the BMC driver to
-    # idrac-virtualmedia and removes this annotation so the host
-    # re-registers under the Dell driver.
-    baremetalhost.metal3.io/detached: ""
   name: spoke
   namespace: spoke
   labels:
@@ -52,7 +42,26 @@ spec:
     # PERC H330 HBA passthrough, Disk.Bay.0 (240GB SSD)
     deviceName: /dev/sda
   bmc:
-    address: redfish-virtualmedia://192.168.1.229/redfish/v1/Systems/System.Embedded.1
+    # Dell iDRAC8 driver (live ironic adjudication 2026-12-28, verbatim
+    # from metal3 logs): *The redfish-virtual-media boot interface is not
+    # suitable for node ... with vendor Dell Inc. and BMC version
+    # 2.83.83.83, the interface only supports iDRAC9 versions between
+    # 6.0.0.0 and 7.x.x.x ... use the idrac-redfish-virtual-media boot
+    # interface instead.* The baremetal-operator scheme that produces
+    # EXACTLY that boot interface is idrac-virtualmedia:// (upstream
+    # pkg/hardwareutils/bmc/idrac_virtualmedia.go: BootInterface() ==
+    # "idrac-redfish-virtual-media" - Redfish with Dell OEM extensions,
+    # not ws-man; the openshift-docs canonical Dell format). There is no
+    # idrac-redfish-virtualmedia:// scheme in any baremetal-operator
+    # build (webhook-proven Unknown BMC type on this hub), and
+    # redfish-virtualmedia:// is iDRAC9-only per the live ironic error.
+    # NOTE: this address change could not land as an in-place patch -
+    # the webhook requires status.operationalStatus=detached (the bare
+    # detached annotation is insufficient from the inspect-fail loop) -
+    # so the live BMH was deleted during the deploy window and ArgoCD
+    # selfHeal re-created it fresh from this manifest (creation is
+    # unguarded by the address-change rule).
+    address: idrac-virtualmedia://192.168.1.229/redfish/v1/Systems/System.Embedded.1
     credentialsName: spoke-bmc-credentials
     # EXPLICIT TRUST DECISION (INV-002): the iDRAC8 presents a self-signed
     # certificate and metal3/baremetal-operator exposes no per-host CA

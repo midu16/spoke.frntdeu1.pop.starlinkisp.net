@@ -39,6 +39,11 @@ spec:
   imageSetRef:
     name: openshift-v5.0.0-ec.6
   networking:
+    # userManagedNetworking is the SNO default for this CRD
+    # (controlPlaneAgents: 1) - the live service defaulted it to true;
+    # authored explicitly so the no-VIP posture below is self-documenting
+    # and default-drift-proof.
+    userManagedNetworking: true
     networkType: "OVNKubernetes"
     clusterNetwork:
       - cidr: "10.128.0.0/14"
@@ -68,18 +73,23 @@ spec:
   # the server-side dry-run against the live hub CRD — hard precondition
   # before push approval; a contrary verdict is a single-field,
   # selfHeal-safe flip.
-  apiVIPs:
-    - 192.168.1.134
-  # ingressVIPs REMOVED (live adjudication, deploy window 2026-12-28):
-  # the live assisted-service controller rejected the wing-converged
-  # same-IP pin with SpecSynced=False InputError — *The IP address
-  # "192.168.1.134" appears both in apiVIPs and ingressVIPs* — a
-  # controller-side validation invisible to server-side dry-runs. For
-  # this SNO (controlPlaneAgents: 1) the CRD defaults
-  # spec.networking.userManagedNetworking=true and ingress terminates
-  # on the node IP; apiVIPs keeps the static node IP per INV-010 (the
-  # hub /etc/hosts MachineConfig maps api/api-int/*.apps.spoke to
-  # 192.168.1.134, so no separate ingress VIP exists or is needed).
+  # apiVIPs/ingressVIPs REMOVED (live adjudication, deploy window
+  # 2026-12-28): the live assisted-service controller rejected the
+  # wing-converged same-IP SNO pin TWICE, each time as ACI
+  # SpecSynced=False InputError — controller-side validation invisible
+  # to server-side dry-runs:
+  #   1) both VIPs pinned to the node IP:
+  #      The IP address "192.168.1.134" appears both in apiVIPs and
+  #      ingressVIPs
+  #   2) apiVIPs alone pinned:
+  #      configuration must include the same number of apiVIPs (got 1)
+  #      and ingressVIPs (got 0)
+  # With spec.networking.userManagedNetworking=true (SNO default, see
+  # above) the cluster runs user-managed networking and needs no VIPs:
+  # api and ingress both terminate on the static node IP 192.168.1.134
+  # configured by 01_nmstateconfig.yaml — exactly where the lab dnsmasq
+  # records and the hub 99-ztp-etc-hosts-spoke MachineConfig point
+  # (INV-010). A second, distinct VIP would break that DNS contract.
   provisionRequirements:
     controlPlaneAgents: 1
   sshPublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7hv8nUN8pg6XufnzXfNRk01pkpnGlPCnqgLFsjxlWk rock@rock5b.offline.oxtechnix.lan'

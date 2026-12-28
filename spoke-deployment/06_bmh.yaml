@@ -34,7 +34,9 @@ spec:
   online: true
   bootMode: UEFI
   # Boot/provisioning NIC MAC collected from the iDRAC (NIC.Integrated.1-1-1).
-  bootMACAddress: "14:23:f2:02:6d:1c"
+  # Normalized to the canonical Redfish-collected casing (spoke-s8 F6):
+  # matches the node-fact tables in README and the NMStateConfig NIC MAC.
+  bootMACAddress: "14:23:F2:02:6D:1C"
   automatedCleaningMode: disabled
   rootDeviceHints:
     # PERC H330 HBA passthrough, Disk.Bay.0 (240GB SSD)

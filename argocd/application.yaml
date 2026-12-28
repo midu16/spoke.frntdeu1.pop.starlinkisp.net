@@ -4,10 +4,16 @@
 # Bootstrap (one-time): kubectl apply -f argocd/application.yaml
 # Afterwards ArgoCD syncs spoke-deployment/ continuously (selfHeal).
 #
-# The GitHub repo is public, so the plain HTTPS URL needs no ArgoCD repo
-# credentials. If the repo is ever made private, add an ArgoCD repository
-# secret (argocd.argoproj.io/secret-type: repository) with an SSH deploy key
-# — never commit the private key to this repository.
+# Syncs over SSH from the deployment source of truth
+# (git@github.com:midu16/spoke.frntdeu1.pop.starlinkisp.net.git).
+# ArgoCD authenticates with the hub-side repository secret
+# openshift-gitops/repo-spoke-frntdeu1-github
+# (argocd.argoproj.io/secret-type: repository) — same pattern as the hub
+# repo secret repo-sno-frntdeu1-github. Never commit private keys to
+# this repository. ROTATION CAVEAT: the deploy window provisioned that
+# secret with the operator account key because no spoke-scoped deploy
+# key exists yet; rotate it to a dedicated read-only deploy key for this
+# repo as soon as one can be registered.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -16,7 +22,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/midu16/spoke.frntdeu1.pop.starlinkisp.net.git
+    repoURL: git@github.com:midu16/spoke.frntdeu1.pop.starlinkisp.net.git
     targetRevision: main
     path: spoke-deployment
   destination:

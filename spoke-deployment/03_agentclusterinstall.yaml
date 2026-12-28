@@ -12,19 +12,32 @@ spec:
     name: extra-manifests
   clusterDeploymentRef:
     name: spoke
-  # ClusterImageSet on the hub ( quay.io/openshift-release-dev/ocp-release:5.0.3-x86_64 ).
-  # INV-011: imageSetRef must resolve to the ClusterImageSet the hub's
-  # ArgoCD actually authors — hub repo main == the fix-branch target
-  # (0950e4d) ship exactly one set, openshift-v5.0.3 (sno-hub-config/
-  # 01_ai_config.yaml, wave 4). The 5.0.0-ec.6 set exists only on unmerged
-  # hub squad branches and is NOT a convergence target. Hub installs
-  # 5.0.0-ec.6 (per the accepted verify-iso evidence): same minor as the
-  # 5.0.3 spoke payload — within the supported skew. Hard precondition
-  # before the push window: re-verify this name against the hub's final
-  # targetRevision pin and the LIVE ClusterImageSet, and confirm the quay
-  # tag ocp-release:5.0.3-x86_64 exists.
+  # ClusterImageSet the converged hub actually runs: openshift-v5.0.0-ec.6
+  # -> quay.io/openshift-release-dev/ocp-release:5.0.0-ec.6-x86_64, verified
+  #    live this wave with `oc adm release info`:
+  #    sha256:1498822acf6f8698ad3d4c1e2871b8dba9cbf7cd64517ba242f3cd1a5ac8b558
+  #    — the same digest the accepted 8/8 hub_ready evidence proved with
+  #    lease-wrapped extract-installer runs (installer self-reports
+  #    5.0.0-ec.6).
+  # INV-011: the spoke installs the SAME release as the hub — zero skew;
+  # a spoke NEWER than its hub (5.0.3 > 5.0.0-ec.6) exceeds the supported
+  # managed-cluster skew. This supersedes the 943f496 ruling
+  # (openshift-v5.0.3), which rested on hub mirror main @ 0950e4d: that
+  # commit IS the transient pre-remediation branch
+  # (fix/idrac-redfish-boot-1be29c9-alignment: inline Loki/MinIO secrets +
+  # a 5.0.3 ClusterImageSet) that the hub wing explicitly retargeted AWAY
+  # from (a7d651f / b2b4653 / c143b0f, cited by the accepted hub_ready
+  # ruling of 12:04:09Z as closing INV-011 regression risk) so ArgoCD
+  # selfHeal cannot resurface it after the converged remediations merge.
+  # All 8 converged dept/hub-sN branches author exactly this
+  # ClusterImageSet and carry the in-manifest directive that spoke squads
+  # align imageSetRef to this name in Stage 3. Concur with the
+  # s2/s3/s5/s6/s8 rulings; s1/s7 still pin 5.0.3 — the wing split stays
+  # escalated to the gatekeepers. HARD PRECONDITION before push approval:
+  # re-verify against the hub's FINAL targetRevision pin, the LIVE
+  # ClusterImageSet (`oc get clusterimageset`) and the quay tag.
   imageSetRef:
-    name: openshift-v5.0.3
+    name: openshift-v5.0.0-ec.6
   networking:
     networkType: "OVNKubernetes"
     clusterNetwork:
@@ -36,15 +49,29 @@ spec:
     # 192.168.1.134/24 via the NmStateConfig in 01_nmstateconfig.yaml).
     machineNetwork:
       - cidr: "192.168.1.0/24"
-    # VIPs pinned to the node IP (SNO pattern): the node network is static
-    # (no DHCP, so assisted-service cannot auto-allocate VIPs), and the
-    # hub's 99-ztp-etc-hosts-spoke MachineConfig (INV-010) hard-pins
-    # api.spoke and the enumerated *.apps.spoke hosts to 192.168.1.134 —
-    # the spoke API/ingress must answer on exactly that address.
-    apiVIPs:
-      - 192.168.1.134
-    ingressVIPs:
-      - 192.168.1.134
+  # VIPs pinned to the node IP (SNO pattern): the node network is static
+  # (NmStateConfig 192.168.1.134/24, dhcp: false) so assisted-service
+  # cannot auto-allocate VIPs, and the hub's 99-ztp-etc-hosts-spoke
+  # MachineConfig (INV-010) pins api.spoke / api-int.spoke and the
+  # *.apps.spoke hosts to 192.168.1.134 — the spoke API/ingress must
+  # answer exactly there.
+  #
+  # PLACEMENT (spoke-031, 2026-12-28): moved to spec TOP LEVEL from
+  # spec.networking (854ba4c) — the hiveext AgentClusterInstall CRD takes
+  # apiVIPs/ingressVIPs as top-level AgentClusterInstallSpec members
+  # (mutually exclusive with vipDHCPMode); spec.networking is
+  # NetworkingSpec {clusterNetwork, machineNetwork, serviceNetwork,
+  # networkType} with no VIP members, so nesting risks silent server-side
+  # pruning — fatal on a static-IP node (no DHCP -> no VIP allocation ->
+  # the install strands). Aligns with the wing majority s1/s2/s3/s6/s8
+  # (s5/s7 still nested — flagged for their leads). FINAL adjudicator:
+  # the server-side dry-run against the live hub CRD — hard precondition
+  # before push approval; a contrary verdict is a single-field,
+  # selfHeal-safe flip.
+  apiVIPs:
+    - 192.168.1.134
+  ingressVIPs:
+    - 192.168.1.134
   provisionRequirements:
     controlPlaneAgents: 1
   sshPublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7hv8nUN8pg6XufnzXfNRk01pkpnGlPCnqgLFsjxlWk rock@rock5b.offline.oxtechnix.lan'

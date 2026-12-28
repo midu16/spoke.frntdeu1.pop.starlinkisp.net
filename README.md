@@ -28,9 +28,10 @@ hub in namespace `openshift-gitops` and continuously syncs
 | BMC user / pass | out-of-band secret `spoke/spoke-bmc-credentials` (see **Secrets**) |
 | boot (provisioning) NIC | `NIC.Integrated.1-1-1`, MAC `14:23:F2:02:6D:1C` |
 | node IP (static) | `192.168.1.134/24`, gw `192.168.1.1`, dns `192.168.1.22` (lab dnsmasq), `192.168.1.1` fallback |
+| API/ingress VIPs | `192.168.1.134` (== node IP, SNO; top-level ACI `apiVIPs`/`ingressVIPs` — static network, no DHCP allocation) |
 | OS disk | PERC H330 Mini (HBA passthrough), `Disk.Bay.0` = 240GB WDC SSD → `/dev/sda` |
 | BIOS boot mode | `Uefi` (switched from `Bios` via Redfish BIOS config job `JID_981333252987`, verified) |
-| OpenShift version | **5.0.3** via hub `ClusterImageSet` `openshift-v5.0.3` (INV-011: hub installs 5.0.0-ec.6 — same minor, within supported skew; re-verify the ClusterImageSet name against the hub's final targetRevision pin and the live hub before the push window) |
+| OpenShift version | **5.0.0-ec.6** via hub `ClusterImageSet` `openshift-v5.0.0-ec.6` — same release as the hub, zero skew (INV-011; the accepted 8/8 `hub_ready` contract; quay payload verified live, digest `sha256:1498822a…`). Re-verify the live ClusterImageSet before the push window |
 | NTP | `192.168.1.21` |
 | disconnected registry | `192.168.1.21:5000` (self-signed `Registry CA`, trusted via `InfraEnv.spec.additionalTrustBundle`; OLM catalog `prega/prega-operator-index:v5.0-20260928T100604`) |
 | cluster FQDN | `spoke.frntdeu1.pop.starlinkisp.net` (`api.spoke…` → `192.168.1.134` via /etc/hosts; the hub node ships the `99-ztp-etc-hosts-spoke` MachineConfig from the hub repo) |
@@ -82,7 +83,7 @@ MACs of all four onboard NICs (from
 
    Flow: InfraEnv builds the full ISO → BMH registers + inspects (boots the
    discovery ISO via iDRAC virtual media) → agent binds to the cluster →
-   install of OpenShift 5.0.3 runs → `ClusterDeployment` becomes
+   install of OpenShift 5.0.0-ec.6 runs → `ClusterDeployment` becomes
    `Installed=true` → spoke kubeconfig secret appears in namespace `spoke`.
 
    Approve the agent if it stays pending:
@@ -119,9 +120,14 @@ defaults — ever lands in git.
 
 * `hive.openshift.io`, `agent-install.openshift.io` and `metal3.io` CRDs —
   present (MCE + Hive + baremetal operators on the sno hub).
-* `ClusterImageSet` `openshift-v5.0.3` — present (hub repo `main` == the
-  fix-branch ArgoCD target, `0950e4d`, authors exactly this set; verify on
-  the live hub once its API answers).
+* `ClusterImageSet` `openshift-v5.0.0-ec.6` — authored by every converged
+  `dept/hub-sN` branch and certified by the accepted 8/8 `hub_ready`
+  ruling (releaseImage
+  `quay.io/openshift-release-dev/ocp-release:5.0.0-ec.6-x86_64`, digest
+  `sha256:1498822a…`). Hub mirror `main` still carries the
+  pre-remediation `openshift-v5.0.3` set and converges to the remediated
+  lineage during the hub push window — verify on the live hub
+  (`oc get clusterimageset`) via server-side dry-run once its API answers.
 * metal3 provisioning: the hub Provisioning CR uses
   `provisioningNetwork: Disabled` (single-NIC SNO hub; see hub repo
   `sno-hub-config/02_patch_provisioning.yaml`).

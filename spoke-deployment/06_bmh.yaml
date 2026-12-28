@@ -26,20 +26,6 @@ metadata:
     # only if inspection must be suppressed.
     bmac.agent-install.openshift.io/hostname: "spoke-master-0"
     bmac.agent-install.openshift.io/role: "master"
-    # PATH C PROTECTIVE STATE (deploy window 2026-12-28, operator-authorized
-    # manual HTTP vmedia boot): the metal3/ironic retry loop power-cycles
-    # the node every inspect-timeout (~25 min) and overrides the boot
-    # device - fatal to a 40-90 min agent install running outside ironic.
-    # inspect disabled stops new inspection attempts; detached removes the
-    # host from ironic management entirely (no power sync, no boot
-    # control). The node is booted manually via Redfish virtual media from
-    # http://192.168.1.22:8080/OSs/spoke-agent.iso (sha256
-    # 059c761cc40b09944e4fec5c498ab24e52d326ecf50e9c5e8b1cc22909476f86,
-    # fresh pull of the InfraEnv agent ISO). DAY-2: remove both
-    # annotations once option A (ironic HTTP vmedia URLs) lands and let
-    # metal3 re-adopt the host (see README day-2 backlog).
-    inspect.metal3.io: "disabled"
-    baremetalhost.metal3.io/detached: ""
   name: spoke
   namespace: spoke
   labels:

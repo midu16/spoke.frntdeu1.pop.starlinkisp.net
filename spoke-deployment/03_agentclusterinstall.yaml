@@ -26,6 +26,15 @@ spec:
     # 192.168.1.134/24 via the NmStateConfig in 01_nmstateconfig.yaml).
     machineNetwork:
       - cidr: "192.168.1.0/24"
+    # VIPs pinned to the node IP (SNO pattern): the node network is static
+    # (no DHCP, so assisted-service cannot auto-allocate VIPs), and the
+    # hub's 99-ztp-etc-hosts-spoke MachineConfig (INV-010) hard-pins
+    # api.spoke and the enumerated *.apps.spoke hosts to 192.168.1.134 —
+    # the spoke API/ingress must answer on exactly that address.
+    apiVIPs:
+      - 192.168.1.134
+    ingressVIPs:
+      - 192.168.1.134
   provisionRequirements:
     controlPlaneAgents: 1
   sshPublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7hv8nUN8pg6XufnzXfNRk01pkpnGlPCnqgLFsjxlWk rock@rock5b.offline.oxtechnix.lan'

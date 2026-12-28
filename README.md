@@ -27,7 +27,7 @@ hub in namespace `openshift-gitops` and continuously syncs
 | BMC URL | `redfish-virtualmedia://192.168.1.229/redfish/v1/Systems/System.Embedded.1` |
 | BMC user / pass | out-of-band secret `spoke/spoke-bmc-credentials` (see **Secrets**) |
 | boot (provisioning) NIC | `NIC.Integrated.1-1-1`, MAC `14:23:F2:02:6D:1C` |
-| node IP (static) | `192.168.1.134/24`, gw `192.168.1.1`, dns `192.168.1.1` |
+| node IP (static) | `192.168.1.134/24`, gw `192.168.1.1`, dns `192.168.1.22` (lab dnsmasq), `192.168.1.1` fallback |
 | OS disk | PERC H330 Mini (HBA passthrough), `Disk.Bay.0` = 240GB WDC SSD → `/dev/sda` |
 | BIOS boot mode | `Uefi` (switched from `Bios` via Redfish BIOS config job `JID_981333252987`, verified) |
 | OpenShift version | **5.0.3** via hub `ClusterImageSet` `openshift-v5.0.3` |
@@ -50,7 +50,16 @@ MACs of all four onboard NICs (from
 1. **Secrets** (one-time, out-of-band):
 
    ```bash
-   cp .secrets.example .secrets   # defaults: root/redhat; pull secret from ~/.docker/config.json
+   # .secrets is gitignored and has NO committed template — create it by
+   # hand (INV-004: zero secrets in git, not even placeholder defaults).
+   cat > .secrets <<'EOF'
+   BMH_USERNAME=<iDRAC user>
+   BMH_PASSWORD=<iDRAC password>
+   # PULL_SECRET_JSON='{"auths":{…}}'   # optional; else falls back to
+   #                                     ~/.docker/config.json (needs auths
+   #                                     for quay.io, registry.redhat.io
+   #                                     and 192.168.1.21:5000)
+   EOF
    chmod 600 .secrets
    export KUBECONFIG=/path/to/hub-kubeconfig
    ./scripts/secrets.sh
@@ -101,8 +110,10 @@ private, register an SSH **deploy key** in ArgoCD as a repository secret
 git@github.com:midu16/spoke.frntdeu1.pop.starlinkisp.net.git`) — the private
 key lives only in the ArgoCD secret store / GitHub, never in git.
 
-`.secrets` is listed in `.gitignore`; `.secrets.example` is the committed
-template (non-secret defaults only).
+`.secrets` is listed in `.gitignore` (so is any `.secrets.example`), and
+there is **no** committed template: operators create the file by hand with
+the keys shown above, so no credential material — not even placeholder
+defaults — ever lands in git.
 
 ## Prerequisites (on the hub)
 

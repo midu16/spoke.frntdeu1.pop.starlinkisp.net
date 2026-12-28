@@ -39,4 +39,16 @@ spec:
   bmc:
     address: redfish-virtualmedia://192.168.1.229/redfish/v1/Systems/System.Embedded.1
     credentialsName: spoke-bmc-credentials
+    # EXPLICIT TRUST DECISION (INV-002): the iDRAC8 presents a self-signed
+    # certificate and metal3/baremetal-operator exposes no per-host CA
+    # bundle for Redfish, so certificate verification is disabled here,
+    # deliberately, for THIS single host — never globally and never for
+    # any department tooling. Same posture as the hub wing's iDRAC tooling
+    # (idrac_sushy.py, escalated in every hub_ready pack); the blessed
+    # long-term fix is an iDRAC certificate signed by the lab CA.
+    # INV-014: the BMC at 192.168.1.229 is an operator designation (the
+    # lab inventory classifies it only as an inferred workstation/VNC
+    # host) — first use under the bmc lease must run an authenticated
+    # vendor/version check confirming the target before any mutating
+    # operation.
     disableCertificateVerification: true

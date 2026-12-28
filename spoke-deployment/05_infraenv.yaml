@@ -18,7 +18,17 @@ spec:
       cluster-name: spoke
   # Self-contained ISO: iDRAC8 virtual media does not need to fetch the
   # rootfs over the network at boot time.
-  imageType: full-iso
+  # minimal-iso (live adjudication, deploy window 2026-12-28): the full
+  # 1.45GB ISO stalls the node at GRUB through the iDRAC8 virtual-media
+  # pipe (metal3-httpd evidence: ~106 sparse 4KB boot-image/header reads,
+  # then zero kernel reads for 25+ min - the bootloader payload never
+  # loads). minimal-iso shrinks the bootloader payload to kernel+initrd;
+  # the RHCOS rootfs is fetched over the network from the assisted image
+  # service AFTER boot, using the NMState static config embedded in the
+  # image (no DHCP dependency). Supported per the live InfraEnv CRD
+  # (imageType enum); the PPI (BMH-owned, acceptFormats iso/initrd)
+  # serves whatever ISO the InfraEnv builds.
+  imageType: minimal-iso
   sshAuthorizedKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7hv8nUN8pg6XufnzXfNRk01pkpnGlPCnqgLFsjxlWk rock@rock5b.offline.oxtechnix.lan'
   agentLabels:
       cluster-name: "spoke"

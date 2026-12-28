@@ -10,7 +10,7 @@ hub in namespace `openshift-gitops` and continuously syncs
 | file | purpose | sync-wave |
 |------|---------|-----------|
 | `00_namespace.yaml` | namespace `spoke` | 0 |
-| `01_nmstateconfig.yaml` | `NmStateConfig` — static node IP **192.168.1.134** | 1 |
+| `01_nmstateconfig.yaml` | `NMStateConfig` (live CRD casing) — static node IP **192.168.1.134** | 1 |
 | `02_extra_manifests.yaml` | `extra-manifests` ConfigMap (day-2 manifests) | 1 |
 | `03_agentclusterinstall.yaml` | `AgentClusterInstall` (networking, image set) | 2 |
 | `04_clusterdeployment.yaml` | `ClusterDeployment` | 4 |
@@ -31,9 +31,9 @@ hub in namespace `openshift-gitops` and continuously syncs
 | API/ingress VIPs | `192.168.1.134` (== node IP, SNO; top-level ACI `apiVIPs`/`ingressVIPs` — static network, no DHCP allocation) |
 | OS disk | PERC H330 Mini (HBA passthrough), `Disk.Bay.0` = 240GB WDC SSD → `/dev/sda` |
 | BIOS boot mode | `Uefi` (switched from `Bios` via Redfish BIOS config job `JID_981333252987`, verified) |
-| OpenShift version | **5.0.0-ec.6** via hub `ClusterImageSet` `openshift-v5.0.0-ec.6` — same release as the hub, zero skew (INV-011; the accepted 8/8 `hub_ready` contract; quay payload verified live, digest `sha256:1498822a…`). Re-verify the live ClusterImageSet before the push window |
+| OpenShift version | **5.0.0-ec.6** via hub `ClusterImageSet` `openshift-v5.0.0-ec.6` — same release as the hub, zero skew (INV-011; the accepted 8/8 `hub_ready` contract; quay payload verified live, digest `sha256:1498822a…`). CONFIRMED against the LIVE hub 2026-12-28: `oc get clusterimageset` serves `openshift-v5.0.0-ec.6` with releaseImage `quay.io/openshift-release-dev/ocp-release:5.0.0-ec.6-x86_64` == hub `clusterversion` 5.0.0-ec.6 |
 | NTP | `192.168.1.21` |
-| disconnected registry | `192.168.1.21:5000` (self-signed `Registry CA`, trusted via `InfraEnv.spec.additionalTrustBundle`; OLM catalog `prega/prega-operator-index:v5.0-20260928T100604`) |
+| disconnected registry | `192.168.1.21:5000` (self-signed `Registry CA`, trusted via `InfraEnv.spec.additionalTrustBundle`; OLM catalog `prega/prega-operator-index:v5.0-20260928T100604`) — **live finding (carried precondition)**: the registry cert carries no IP SAN (`CN=rock5b.offline.oxtechnix.lan`, DNS-SAN only), so the by-IP CatalogSource reference fails x509 hostname verification at pull time; day-2 OLM impact only, lab-infra remediation (cert reissue with IP SAN) escalated to the gatekeepers |
 | cluster FQDN | `spoke.frntdeu1.pop.starlinkisp.net` (`api.spoke…` → `192.168.1.134` via /etc/hosts; the hub node ships the `99-ztp-etc-hosts-spoke` MachineConfig from the hub repo) |
 
 MACs of all four onboard NICs (from
@@ -124,10 +124,10 @@ defaults — ever lands in git.
   `dept/hub-sN` branch and certified by the accepted 8/8 `hub_ready`
   ruling (releaseImage
   `quay.io/openshift-release-dev/ocp-release:5.0.0-ec.6-x86_64`, digest
-  `sha256:1498822a…`). Hub mirror `main` still carries the
-  pre-remediation `openshift-v5.0.3` set and converges to the remediated
-  lineage during the hub push window — verify on the live hub
-  (`oc get clusterimageset`) via server-side dry-run once its API answers.
+  `sha256:1498822a…`). CONFIRMED LIVE 2026-12-28 (hub API
+  https://192.168.1.133:6443 answers): `oc get clusterimageset` serves
+  `openshift-v5.0.0-ec.6` — the name the ACI `imageSetRef` pins; the
+  server-side dry-run passes the live admission chain against it.
 * metal3 provisioning: the hub Provisioning CR uses
   `provisioningNetwork: Disabled` (single-NIC SNO hub; see hub repo
   `sno-hub-config/02_patch_provisioning.yaml`).
@@ -143,6 +143,10 @@ defaults — ever lands in git.
 * The `98-var-lib-containers-partitioned` MachineConfig targets `/dev/sda`
   (PERC H330 HBA passthrough). If the storage layout changes, verify via
   Redfish `/Systems/.../Storage` first.
-* Lab DNS is /etc/hosts-based. For human access to the spoke add to your
-  workstation's hosts file:
+* Lab DNS: the lab dnsmasq at 192.168.1.22 serves the specific spoke
+  records (`api.spoke`/`api-int.spoke` → `192.168.1.134`, verified live
+  2026-12-28); the hub node additionally ships the
+  `99-ztp-etc-hosts-spoke` MachineConfig (INV-010: specific records, no
+  wildcards). For human access to the spoke add to your workstation's
+  hosts file:
   `192.168.1.134 api.spoke.frntdeu1.pop.starlinkisp.net api-int.spoke.frntdeu1.pop.starlinkisp.net`

@@ -93,6 +93,22 @@ data:
       # Disconnected registry on the lab jump host (rock5b, rootless podman
       # "ocpdiscon-registry", self-signed "Registry CA" — trusted on the spoke
       # via InfraEnv additionalTrustBundle and pull secret auth).
+      #
+      # LIVE FINDING (first verified 2026-12-28 spoke-s4 verifier pass,
+      # re-verified by spoke-s1/s2/s3/s5/s8): the registry cert at
+      # 192.168.1.21:5000 is CN=rock5b.offline.oxtechnix.lan, issuer
+      # "Registry CA", SAN=DNS:rock5b.offline.oxtechnix.lan ONLY — NO IP
+      # SAN. This CatalogSource references the registry BY IP, so x509
+      # hostname verification fails at pull time on the spoke regardless
+      # of additionalTrustBundle CA trust; by-DNS is NXDOMAIN on the spoke
+      # resolvers. Impact: day-2 OLM catalog pulls only (install-time
+      # payload comes from quay.io per the ClusterImageSet). NOT
+      # remediable in this worktree: needs a lab-infra cert reissue with
+      # an IP SAN for 192.168.1.21 (by-DNS would need a spoke-resolvable
+      # record + matching pull-secret auth entry, and oxtechnix.lan is
+      # outside the §9 frntdeu1 lab-DNS standing authorization).
+      # CARRIED PRECONDITION for the deploy window — escalated to the
+      # gatekeepers/lab-infra.
       image: 192.168.1.21:5000/prega/prega-operator-index:v5.0-20260928T100604
       sourceType: grpc
   01-container-mount-ns-and-kubelet-conf-master.yaml: |

@@ -18,9 +18,12 @@ kind: BareMetalHost
 metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "6"
-    # Cold provisioning: let metal3 inspect the host (boots the discovery ISO
-    # and registers the agent). Remove/flip if inspection is not wanted.
-    inspect.metal3.io: enabled
+    # Inspection is ENABLED by default in metal3 (annotation absent ==
+    # inspect on boot: boots the discovery ISO and registers the agent).
+    # LIVE adjudication 2026-12-28 (server-side dry-run, hub webhook
+    # baremetalhost.metal3.io): the value "enabled" is REJECTED — allowed
+    # values are only "disabled" or "". Set inspect.metal3.io: "disabled"
+    # only if inspection must be suppressed.
     bmac.agent-install.openshift.io/hostname: "spoke-master-0"
     bmac.agent-install.openshift.io/role: "master"
   name: spoke

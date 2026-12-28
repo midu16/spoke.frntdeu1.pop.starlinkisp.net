@@ -9,7 +9,14 @@
 #
 # Bound to the InfraEnv via spec.nmStateConfigLabelSelector (cluster-name: spoke).
 apiVersion: agent-install.openshift.io/v1beta1
-kind: NmStateConfig
+# LIVE adjudication 2026-12-28 (server-side dry-run against the hub CRD):
+# the served kind is exactly "NMStateConfig" (all-caps; CRD
+# nmstateconfigs.agent-install.openshift.io v1beta1, spec.names.kind).
+# The previous "NmStateConfig" casing failed resource mapping with
+# 'no matches for kind "NmStateConfig" in version
+# "agent-install.openshift.io/v1beta1"' — a hard sync failure ArgoCD
+# would hit at wave 1. Converged to the live CRD casing.
+kind: NMStateConfig
 metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "1"

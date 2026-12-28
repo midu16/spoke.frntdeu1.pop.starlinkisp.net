@@ -70,8 +70,16 @@ spec:
   # selfHeal-safe flip.
   apiVIPs:
     - 192.168.1.134
-  ingressVIPs:
-    - 192.168.1.134
+  # ingressVIPs REMOVED (live adjudication, deploy window 2026-12-28):
+  # the live assisted-service controller rejected the wing-converged
+  # same-IP pin with SpecSynced=False InputError — *The IP address
+  # "192.168.1.134" appears both in apiVIPs and ingressVIPs* — a
+  # controller-side validation invisible to server-side dry-runs. For
+  # this SNO (controlPlaneAgents: 1) the CRD defaults
+  # spec.networking.userManagedNetworking=true and ingress terminates
+  # on the node IP; apiVIPs keeps the static node IP per INV-010 (the
+  # hub /etc/hosts MachineConfig maps api/api-int/*.apps.spoke to
+  # 192.168.1.134, so no separate ingress VIP exists or is needed).
   provisionRequirements:
     controlPlaneAgents: 1
   sshPublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7hv8nUN8pg6XufnzXfNRk01pkpnGlPCnqgLFsjxlWk rock@rock5b.offline.oxtechnix.lan'

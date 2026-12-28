@@ -12,12 +12,19 @@ spec:
     name: extra-manifests
   clusterDeploymentRef:
     name: spoke
-  # ClusterImageSet on the hub ( quay.io/openshift-release-dev/ocp-release:5.0.0-ec.6-x86_64 )
-  # INV-011: the 5.0.0-ec.6 hub requires the spoke to install the same
-  # release; the hub's ClusterImageSet is named openshift-v5.0.0-ec.6
-  # (sno-hub-config/01_ai_config.yaml, wave 4).
+  # ClusterImageSet on the hub ( quay.io/openshift-release-dev/ocp-release:5.0.3-x86_64 ).
+  # INV-011: imageSetRef must resolve to the ClusterImageSet the hub's
+  # ArgoCD actually authors — hub repo main == the fix-branch target
+  # (0950e4d) ship exactly one set, openshift-v5.0.3 (sno-hub-config/
+  # 01_ai_config.yaml, wave 4). The 5.0.0-ec.6 set exists only on unmerged
+  # hub squad branches and is NOT a convergence target. Hub installs
+  # 5.0.0-ec.6 (per the accepted verify-iso evidence): same minor as the
+  # 5.0.3 spoke payload — within the supported skew. Hard precondition
+  # before the push window: re-verify this name against the hub's final
+  # targetRevision pin and the LIVE ClusterImageSet, and confirm the quay
+  # tag ocp-release:5.0.3-x86_64 exists.
   imageSetRef:
-    name: openshift-v5.0.0-ec.6
+    name: openshift-v5.0.3
   networking:
     networkType: "OVNKubernetes"
     clusterNetwork:

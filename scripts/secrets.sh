@@ -10,7 +10,12 @@
 #   spoke/spoke-bmc-credentials  Opaque (username/password for the iDRAC)
 #
 # Usage:
-#   cp .secrets.example .secrets && edit  # (defaults: root/redhat)
+#   # .secrets is gitignored and has NO committed template — create it by
+#   # hand (README "Deploy (bootstrap order)"; INV-004: zero secrets in git):
+#   #   BMH_USERNAME=<iDRAC user>
+#   #   BMH_PASSWORD=<iDRAC password>
+#   #   PULL_SECRET_JSON='{"auths":{…}}'    # optional; else falls back to
+#   #                                        # ~/.docker/config.json
 #   chmod 600 .secrets
 #   export KUBECONFIG=/path/to/hub-kubeconfig
 #   ./scripts/secrets.sh
@@ -31,7 +36,7 @@ if [[ "${1:-}" == "--delete" ]]; then
 fi
 
 [[ -f "$SECRETS_FILE" ]] || {
-  echo "Missing $SECRETS_FILE. Copy .secrets.example to .secrets and fill in." >&2
+  echo "Missing $SECRETS_FILE. Hand-create it (BMH_USERNAME, BMH_PASSWORD, optional PULL_SECRET_JSON) — there is no committed template; see README 'Deploy (bootstrap order)'." >&2
   exit 1
 }
 # shellcheck disable=SC1090
@@ -43,18 +48,20 @@ source "$SECRETS_FILE"
 # Pull secret: explicit value from .secrets, else fall back to the local
 # docker config (~/.docker/config.json) which carries auths for quay.io,
 # registry.redhat.io and the disconnected registry 192.168.1.21:5000.
-PULLSECRET_JSON="${PULLSECRET_JSON:-}"
-if [[ -z "$PULLSECRET_JSON" && -f "$HOME/.docker/config.json" ]]; then
-  PULLSECRET_JSON="$(cat "$HOME/.docker/config.json")"
+# PULL_SECRET_JSON is the name the README documents; the historical
+# PULLSECRET_JSON spelling is still honored as a fallback.
+PULL_SECRET_JSON="${PULL_SECRET_JSON:-${PULLSECRET_JSON:-}}"
+if [[ -z "$PULL_SECRET_JSON" && -f "$HOME/.docker/config.json" ]]; then
+  PULL_SECRET_JSON="$(cat "$HOME/.docker/config.json")"
 fi
-[[ -n "$PULLSECRET_JSON" ]] || { echo "No pull secret: set PULLSECRET_JSON in .secrets" >&2; exit 1; }
+[[ -n "$PULL_SECRET_JSON" ]] || { echo "No pull secret: set PULL_SECRET_JSON in .secrets" >&2; exit 1; }
 
 kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f -
 
 # idempotent create-or-update
 kubectl create secret generic pullsecret \
   -n "$NS" \
-  --from-literal=".dockerconfigjson=${PULLSECRET_JSON}" \
+  --from-literal=".dockerconfigjson=${PULL_SECRET_JSON}" \
   --type=kubernetes.io/dockerconfigjson \
   --dry-run=client -o yaml | kubectl apply -f -
 

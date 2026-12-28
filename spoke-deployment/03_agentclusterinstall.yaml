@@ -12,9 +12,12 @@ spec:
     name: extra-manifests
   clusterDeploymentRef:
     name: spoke
-  # ClusterImageSet on the hub ( quay.io/openshift-release-dev/ocp-release:5.0.3-x86_64 )
+  # ClusterImageSet on the hub ( quay.io/openshift-release-dev/ocp-release:5.0.0-ec.6-x86_64 )
+  # INV-011: the 5.0.0-ec.6 hub requires the spoke to install the same
+  # release; the hub's ClusterImageSet is named openshift-v5.0.0-ec.6
+  # (sno-hub-config/01_ai_config.yaml, wave 4).
   imageSetRef:
-    name: openshift-v5.0.3
+    name: openshift-v5.0.0-ec.6
   networking:
     networkType: "OVNKubernetes"
     clusterNetwork:

@@ -91,5 +91,11 @@ spec:
   # records and the hub 99-ztp-etc-hosts-spoke MachineConfig point
   # (INV-010). A second, distinct VIP would break that DNS contract.
   provisionRequirements:
+    # workerAgents explicit 0 (live adjudication 2026-12-28, director
+    # diagnosis from assisted-service logs): with controlPlaneAgents: 1
+    # alone the SNO validation fails - "Single-node clusters must have a
+    # single control plane node and no workers" - because an absent
+    # workerAgents is not the same as zero workers for the live service.
     controlPlaneAgents: 1
+    workerAgents: 0
   sshPublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7hv8nUN8pg6XufnzXfNRk01pkpnGlPCnqgLFsjxlWk rock@rock5b.offline.oxtechnix.lan'

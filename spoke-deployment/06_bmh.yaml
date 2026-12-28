@@ -26,6 +26,16 @@ metadata:
     # only if inspection must be suppressed.
     bmac.agent-install.openshift.io/hostname: "spoke-master-0"
     bmac.agent-install.openshift.io/role: "master"
+    # TEMPORARY (deploy window 2026-12-28): the baremetalhost.metal3.io
+    # admission webhook refuses in-place BMC address changes unless the
+    # LIVE host is already detached ("BMC address can not be changed if
+    # the BMH is not in the Registering state, or if the BMH is not
+    # detached") - the annotation in the same patch does NOT satisfy it
+    # (webhook evaluates the existing object). Two-step: this commit
+    # detaches the host; the NEXT commit switches the BMC driver to
+    # idrac-virtualmedia and removes this annotation so the host
+    # re-registers under the Dell driver.
+    baremetalhost.metal3.io/detached: ""
   name: spoke
   namespace: spoke
   labels:
